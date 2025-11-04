@@ -1,0 +1,75 @@
+// ==UserScript==
+// @name         Vranno AI Auto-Submit (v3 - Re-arming)
+// @namespace    http://tampermonkey.net/
+// @version      1.2
+// @description  On vranno.ai, auto-submits, then waits for the new task to re-arm.
+// @author       You (with AI help)
+// @match        https://staging.vranno.ai/home?taskId=*
+// @grant        none
+// ==/UserScript==
+
+(function() {
+    'use strict';
+
+    const SUBMIT_BUTTON_SELECTOR = '.submit-button';
+    const POLLING_INTERVAL_MS = 250; // Check 4 times per second
+
+    // This variable is our "lock"
+    let isReadyToClick = true;
+
+    console.log('VTAS (v3): Script running, starting poll...');
+
+    // This function runs 4x/second, looking for a button to click
+    function mainPoll() {
+        // If we aren't "armed", don't do anything.
+        if (!isReadyToClick) {
+            return;
+        }
+
+        const submitButton = document.querySelector(SUBMIT_BUTTON_SELECTOR);
+
+        // Check if:
+        // 1. The button exists
+        // 2. The button is NOT disabled
+        if (submitButton && !submitButton.disabled) {
+
+            console.log('VTAS (v3): Button is enabled. Clicking and disarming...');
+
+            // 1. "Disarm" the script so we don't click 100x
+            isReadyToClick = false;
+
+            // 2. Click the button
+            submitButton.click();
+
+            // 3. Start the process to "re-arm" the script
+            waitForNewTask();
+        }
+    }
+
+    // This function starts *after* a click.
+    // It waits for the new task (i.e., for the button to be disabled again)
+    function waitForNewTask() {
+        console.log('VTAS (v3): Waiting for new task to load (looking for disabled button)...');
+
+        const reArmInterval = setInterval(() => {
+            const submitButton = document.querySelector(SUBMIT_BUTTON_SELECTOR);
+
+            // We are "re-armed" if the button has disappeared (page transitioning)
+            // OR if the button is back and in its new 'disabled' state.
+            if (!submitButton || submitButton.disabled) {
+
+                // Stop this temporary check
+                clearInterval(reArmInterval);
+
+                // Re-arm the main poll
+                isReadyToClick = true;
+                console.log('VTAS (v3): New task detected. Script is re-armed and ready.');
+            }
+        }, POLLING_INTERVAL_MS); // Check at the same speed
+    }
+
+    // This is the only thing that runs at the start.
+    // It just checks 4x per second for a clickable button.
+    setInterval(mainPoll, POLLING_INTERVAL_MS);
+
+})();
